@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snooker Scorer</title>
+<meta name="description" content="Tap the ball, get the score. A snooker scoreboard that does the maths for you.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0d1433">
+<link rel="preload" href="fonts/sofia-sans-extra-condensed-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Sofia Sans Extra Condensed";src:url(fonts/sofia-sans-extra-condensed-latin-wght-normal.woff2) format("woff2");font-weight:1 1000;font-display:swap}
+@font-face{font-family:"Sofia Sans";src:url(fonts/sofia-sans-latin-wght-normal.woff2) format("woff2");font-weight:1 1000;font-display:swap}
+/* Player 1 is blue and player 2 is sandy, as in the first version of the app. */
+:root{color-scheme:light;--blue:#2a4bd0;--sand:#f4a460;--ink:#0d1433;--ink2:#1c2650;--white:#fff;--sky:#dde6ff;--red:#d21f34;
+--b1:#d21f34;--b2:#ffd23f;--b3:#0f8f52;--b4:#8a4b22;--b5:#2f6bff;--b6:#ff8fb8;--b7:#05070f;--big:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--white);font:17px/1.4 "Sofia Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--big);font-weight:800;line-height:1;margin:0}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 6px var(--ink)}
+.btn{min-height:52px;border-radius:14px;padding:8px 16px;font-weight:700;background:var(--ink2);color:var(--white)}
+.btn:active{transform:scale(.97)}
+.btn.white{background:var(--white);color:var(--ink)}
+.btn.red{background:var(--red)}
+.btn.sky{background:var(--sky);color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.ball{--c:var(--b1);border-radius:50%;aspect-ratio:1;background:radial-gradient(circle at 34% 26%,#ffffffb3 0 5%,#ffffff40 11%,transparent 24%),radial-gradient(circle at 42% 38%,transparent 52%,#0000004d 100%),var(--c);display:grid;place-content:center;font:800 1em/1 var(--big);color:#fff;padding:0}
+.ball.c2,.ball.c6,.ball.cf{color:var(--ink)}
+.c1{--c:var(--b1)}.c2{--c:var(--b2)}.c3{--c:var(--b3)}.c4{--c:var(--b4)}.c5{--c:var(--b5)}.c6{--c:var(--b6)}.c7{--c:var(--b7)}.cf{--c:#fff}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#setup{min-height:100%;background:var(--white);color:var(--ink);display:flex;flex-direction:column}
+.duo{display:grid;grid-template-columns:1fr 1fr;height:clamp(210px,30vh,380px);position:relative;flex:none}
+.half{padding:22px 18px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.half.p0{background:var(--blue);color:var(--white)}.half.p1{background:var(--sand);color:var(--ink)}
+.half label{font-weight:700;display:grid;gap:4px}
+.half input{width:100%;background:none;border:0;border-bottom:3px solid currentColor;border-radius:0;font:800 clamp(38px,8vw,84px)/1.1 var(--big);padding:4px 0}
+.half input::placeholder{color:inherit;opacity:.72}
+.half input:focus{outline:0;box-shadow:none;border-bottom-width:6px}
+.first{background:none;min-height:52px;display:flex;align-items:center;gap:12px;font-weight:700;text-align:left;padding:0;line-height:1.2}
+.first i{width:44px;height:44px;border-radius:50%;border:3px dashed currentColor;flex:none}
+.first[aria-pressed=true] i{border:0;background:radial-gradient(circle at 34% 26%,#fff 20%,#dfe3ee 90%);box-shadow:3px 4px 0 #0d143340}
+.opts{width:min(1100px,100% - 36px);margin:28px auto 40px;display:grid;gap:26px}
+.opts h1{font-size:clamp(44px,8vw,72px)}
+.pair{display:grid;gap:26px 48px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.set{border:0;padding:0;margin:0}
+.set legend,.lab{font-weight:700;padding:0;margin-bottom:8px;display:block}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-height:52px;border-radius:12px;background:var(--sky);font:800 24px/1 var(--big);padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.num{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;text-align:center;background:var(--sky);border-radius:12px;color:var(--ink)}
+.num button{min-height:52px;background:none;font-size:28px;font-weight:700}
+.num output{font-weight:700}
+details summary{font-weight:700;min-height:44px;cursor:pointer;display:list-item;padding-top:8px}details .pair{margin-top:12px}
+.start{min-height:72px;font:800 32px/1 var(--big);border-radius:18px}
+.past ul{list-style:none;margin:12px 0 0;padding:0}
+.past li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:baseline;padding:12px 0;border-top:2px solid var(--sky)}
+.past li b{font:800 26px/1 var(--big);font-variant-numeric:tabular-nums}
+.past li span:last-child{font-size:15px}
+.past .btn{margin-top:12px}
+</style>
+<main id="setup" hidden>
+  <div class="duo">
+    <div class="half p0"><label>Player 1<input id="n0" maxlength="14" placeholder="Player 1" autocomplete="off" autocapitalize="words" enterkeyhint="next"></label><button class="first" data-first="0"><i></i><span>Breaks first</span></button></div>
+    <div class="half p1"><label>Player 2<input id="n1" maxlength="14" placeholder="Player 2" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label><button class="first" data-first="1"><i></i><span>Breaks first</span></button></div>
+  </div>
+  <div class="opts">
+    <h1>Snooker Scorer</h1>
+    <div class="pair">
+      <fieldset class="set"><legend>Best of how many frames?</legend><div class="seg" data-k="bestOf"></div></fieldset>
+      <fieldset class="set"><legend>Reds on the table</legend><div class="seg" data-k="start"></div></fieldset>
+    </div>
+    <button class="btn red start" id="go">Start the match</button>
+    <details id="heads"><summary>Give a player a head start</summary><div class="pair">
+      <div><span class="lab" id="h0l"></span><div class="num" data-h="0"><button aria-label="Less">−</button><output></output><button aria-label="More">+</button></div></div>
+      <div><span class="lab" id="h1l"></span><div class="num" data-h="1"><button aria-label="Less">−</button><output></output><button aria-label="More">+</button></div></div>
+    </div></details>
+    <section class="past" hidden><h2 style="font-size:34px">Matches on this device</h2><ul></ul><button class="btn sky" id="wipe">Clear this list</button></section>
+  </div>
+</main>
+
+<style>
+#play{height:100dvh;min-height:540px;display:grid;grid-template-rows:minmax(130px,1fr) auto auto auto;grid-template-areas:"board" "gap" "pad" "acts"}
+.board{grid-area:board;display:flex}
+.side{flex:1 1 0;container-type:size;position:relative;padding:0;text-align:left;transition:flex-grow .35s cubic-bezier(.2,.8,.2,1);display:block;overflow:hidden}
+.side.p0{background:var(--blue);color:var(--white)}.side.p1{background:var(--sand);color:var(--ink)}
+.side.on{flex-grow:1.55}
+.side .name{position:absolute;left:14px;right:14px;top:12px;font:800 27px/1.1 var(--big);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .pts{position:absolute;inset:34px 0 30px;display:grid;place-content:center;font:800 min((100cqh - 74px)*1.2,62cqw)/.8 var(--big);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.side .fr{position:absolute;left:14px;bottom:10px;font-weight:700;white-space:nowrap}
+.side .brk{position:absolute;right:10px;bottom:8px;background:var(--white);color:var(--ink);border-radius:99px;padding:2px 12px;font-weight:700;white-space:nowrap}
+.side:not(.on) .brk{display:none}
+.side:focus-visible{outline-offset:-6px;box-shadow:none;outline-color:currentColor}
+.gap{grid-area:gap;background:var(--white);color:var(--ink);padding:9px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;min-height:62px}
+.gap b{font:800 28px/1.05 var(--big)}
+.gap span:last-child{text-align:right;line-height:1.2;font-weight:600}
+.gap .need{color:#b3142a}
+.pad{grid-area:pad;padding:10px 14px 4px;display:grid;gap:8px}
+.now{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
+.now strong{font:800 26px/1 var(--big);white-space:nowrap;flex:none}
+.dots{display:flex;gap:4px;padding:3px;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;margin-left:auto}
+.dots .ball{width:26px;flex:none;font-size:16px}
+.dots .sum{flex:none;font-weight:700;background:var(--ink2);border-radius:99px;padding:2px 10px}
+.dots .ball.c7,.pots .ball.c7,.left .ball.c7,.vis .ball.c7{box-shadow:0 0 0 2px #8d97c4}
+.chips{display:flex;gap:8px}
+.chips button{flex:1 1 auto;min-height:46px;border-radius:14px;padding:4px 8px;background:var(--ink2);color:var(--white);font-weight:700;font-size:16px;line-height:1.1;overflow-wrap:anywhere}
+.chips button[aria-pressed=true]{background:var(--white);color:var(--ink)}
+.pots{height:clamp(170px,27dvh,250px);display:grid;align-items:center}
+.one{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;justify-content:center;height:100%}
+.one .ball{height:min(100%,clamp(150px,25dvh,220px));font-size:clamp(72px,13dvh,110px)}
+.one.free{grid-template-columns:auto auto;gap:28px}.one.free>div{display:grid;gap:6px;justify-items:center;font-weight:700}.one.free .ball{height:clamp(120px,20dvh,180px);font-size:64px}
+.ball{transition:transform .12s}.pots .ball:active{transform:scale(.93)}
+.left{display:grid;gap:8px;justify-items:start}
+.left .rack{display:grid;gap:3px;justify-items:center}
+.left .rack div{display:flex;gap:3px}
+.left .rack i{width:clamp(14px,2.4dvh,20px);height:clamp(14px,2.4dvh,20px);border-radius:50%;background:var(--b1)}
+.left .rack i.gone{background:var(--ink2)}
+.left .seq{display:flex;gap:5px;flex-wrap:wrap}.left .seq .ball{width:30px;height:30px;font-size:18px}
+.six{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;height:100%;gap:8px;justify-items:center}
+.six .ball{height:100%;font-size:clamp(38px,6.4dvh,60px)}
+.six .ball,.one .ball{min-height:0}
+.acts{grid-area:acts;padding:8px 14px 14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.acts .btn{padding:6px 4px}
+.acts #end{grid-column:1/-1;min-height:60px;font:800 26px/1 var(--big);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:900px),(orientation:landscape) and (max-height:560px){
+  #play{grid-template-columns:minmax(0,1fr) clamp(330px,34vw,460px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"a gap b" "a pad b" "a acts b";min-height:0}
+  .board{display:contents}
+  .side.p0{grid-area:a}.side.p1{grid-area:b}
+  .side::before{content:"";position:absolute;inset:0;background:var(--ink);opacity:.42;transition:opacity .3s}
+  .side.p1:not(.on){color:var(--white)}
+  .side.on::before{opacity:0}
+  .side .name{font-size:clamp(28px,3.6vw,56px);left:24px;top:20px}.side .fr{left:24px;bottom:20px;font-size:clamp(17px,1.6vw,24px)}.side .brk{right:20px;bottom:18px;font-size:clamp(17px,1.6vw,24px)}
+  .side .pts{font-size:min(70cqh,66cqw)}
+  .pad{align-content:center}.pots{height:clamp(170px,38vh,360px)}.one .ball{height:min(100%,34vh,250px)}
+}
+@media(orientation:landscape) and (max-height:560px){
+  .pots{height:120px}.one .ball{height:112px;font-size:64px}.one.free .ball{height:86px;font-size:44px}.now{min-height:28px}.acts #end{min-height:46px}.acts .btn{min-height:44px;font-size:15px}.gap{min-height:46px;padding-block:4px}.acts{padding-block:4px 8px;gap:6px}.pad{padding-block:4px 0;gap:4px}.left .rack i{width:11px;height:11px}
+}
+</style>
+<main id="play" hidden>
+  <h1 class="sr">Snooker Scorer</h1>
+  <div class="board"><button class="side p0" data-s="0"></button><button class="side p1" data-s="1"></button></div>
+  <div class="gap"><b></b><span></span></div>
+  <section class="pad" aria-label="Balls"><div class="now"><strong></strong><div class="dots"></div></div><div class="chips" hidden></div><div class="pots"></div></section>
+  <div class="acts"><button class="btn white" id="end"></button><button class="btn" id="undo">Undo</button><button class="btn" id="foul">Foul</button><button class="btn" id="type">Type it</button><button class="btn" id="more">More</button></div>
+</main>
+<div class="sr" style="position:fixed;top:0;left:0" aria-live="polite" id="live"></div>
+
+<style>
+#done{min-height:100%;background:var(--white);color:var(--ink)}
+.win{padding:40px 20px 32px;text-align:center}
+.win.p0{background:var(--blue);color:var(--white)}.win.p1{background:var(--sand)}
+.win.d{background:var(--ink);color:var(--white)}
+.win h2{font-size:clamp(48px,11vw,110px);overflow-wrap:anywhere}
+.win .tot{font:800 clamp(110px,28vw,220px)/.85 var(--big);display:flex;justify-content:center;gap:.25em;margin-top:18px}
+.res{width:min(720px,100% - 36px);margin:28px auto 48px;display:grid;gap:26px}
+.res table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.res th,.res td{padding:11px 4px;border-bottom:2px solid var(--sky);text-align:center;font-weight:600}
+.res th:first-child,.res td:first-child{text-align:left}
+.res thead th{overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.res td.w{font-weight:900;font-size:20px}
+.res .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+dialog{border:0;padding:0;margin:auto auto 0;width:min(480px,100%);max-width:100%;max-height:92dvh;overflow-y:auto;border-radius:26px 26px 0 0;background:var(--white);color:var(--ink)}
+dialog[open]{animation:up .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(60px);opacity:0}}
+dialog::backdrop{background:#0d1433b3}
+@media(min-width:700px){dialog{margin:auto;border-radius:26px}}
+.sheet{padding:22px 18px 20px;display:grid;gap:16px}
+.sheet h2{font-size:38px;overflow-wrap:anywhere}
+.fours{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.fours .ball{width:100%;font-size:46px}
+.fours .ball:disabled{opacity:.18}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.keys .btn{font:800 32px/1 var(--big);min-height:58px}
+.sum{text-align:center}
+.shown{font:800 92px/.9 var(--big);text-align:center;font-variant-numeric:tabular-nums}
+.list{display:grid;gap:8px}
+.list .btn{text-align:left;min-height:56px}
+.vis{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.vis li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:2px solid var(--sky)}
+.vis li>i{width:12px;height:34px;border-radius:6px}
+.vis .bs{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}.vis .bs .ball{width:20px;font-size:13px}
+.vis li>b{font:800 32px/1 var(--big)}
+</style>
+<main id="done" hidden></main>
+<dialog id="dlg" aria-label="Snooker Scorer"></dialog>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const BALL=['','Red','Yellow','Green','Brown','Blue','Pink','Black'];
+const blank=()=>({view:'setup',names:['',''],bestOf:5,start:15,head:[0,0],first:0});
+let S=blank(),undo=[],past=[];
+const nm=p=>S.names[p].trim()||`Player ${p+1}`;
+const save=()=>{store.set('snooker-now',{S,undo:undo.slice(-80)});};
+
+/* ---------- Rules ----------
+   on: 'red' = a red is next, 'col' = any colour after a red, 2 to 7 = that colour, in order, once the reds have gone. */
+const newFrame=p=>Object.assign(S,{view:'play',cur:p,breaker:p,score:[...S.head],reds:S.start,on:'red',free:false,after:null,visit:{pts:0,balls:[]},visits:[],over:false,respot:false,overBy:''});
+const settle=()=>{if(S.on==='col')S.on=S.reds?'red':2;else if(S.on==='red'&&!S.reds)S.on=2};
+const left=()=>{const tail=n=>{let t=0;for(let i=n;i<8;i++)t+=i;return t};
+  const base=S.on==='red'?S.reds*8+27:S.on==='col'?7+S.reds*8+27:tail(S.on);return base+(S.free?(S.on==='red'?8:S.on):0)};
+const level=()=>S.reds?S.reds+6:typeof S.on==='number'?8-S.on:6;
+const setLevel=l=>{if(l>6){S.reds=l-6;S.on='red'}else{S.reds=0;S.on=8-l}};
+const levelName=l=>l>7?`${l-6} reds left`:l===7?'1 red left':l===6?'All six colours':l===1?'Black only':`${BALL[8-l]} to black`;
+const bank=()=>{if(S.visit.pts)S.visits.push({p:S.cur,...S.visit});S.visit={pts:0,balls:[]}};
+const blackDown=()=>{bank();if(S.score[0]===S.score[1]){S.respot=true;S.on=7;S.free=false}else S.over=true};
+const add=(n,c)=>{S.score[S.cur]+=n;S.visit.pts+=n;S.visit.balls.push([c,n])};
+const rules={
+  pot(v){
+    S.after=null;
+    if(v==='f'){if(S.on==='red'){add(1,'f');S.on='col'}else add(S.on,'f');S.free=false;return}
+    S.free=false;add(v,v);
+    if(S.on==='red'){S.reds--;S.on='col'}
+    else if(S.on==='col'){S.on=S.reds?'red':2}
+    else if(S.on===7)blackDown();
+    else S.on++;
+  },
+  extra(){S.reds--;add(1,1)},
+  end(){bank();settle();S.free=false;S.after=null;S.cur=1-S.cur},
+  foul(n){
+    const by=S.cur,last=S.on===7;bank();S.score[1-by]+=n;S.visits.push({p:1-by,pts:n,foul:by,balls:[]});settle();S.free=false;S.cur=1-by;
+    if(last){S.after=null;blackDown()}else S.after={by,lost:0};
+  },
+  free(){S.free=!S.free;S.cur=1-S.after.by},
+  again(){S.cur=1-S.cur;S.free=false},
+  lost(){S.reds--;S.after.lost++;settle()},
+  total(n,l){add(n,'sum');bank();setLevel(l);S.free=false;S.after=null;S.cur=1-S.cur},
+  fix(a,b,l){if(a!==S.score[0]||b!==S.score[1])S.visits.push({p:0,pts:0,fix:`Score corrected to ${a} and ${b}`,balls:[]});S.score=[a,b];if(l!==level())setLevel(l);S.after=null},
+  give(p){bank();S.over=true;S.overBy=p},
+  next(){
+    const w=winner();S.frames.push({s:[...S.score],w,hi:[0,1].map(hi)});
+    if(S.bestOf&&S.frames.filter(f=>f.w===w).length>S.bestOf/2)finish();else newFrame(1-S.breaker);
+  },
+  finish(){finish()}
+};
+const winner=()=>S.overBy===0||S.overBy===1?S.overBy:S.score[0]>S.score[1]?0:1;
+const hi=p=>Math.max(0,...S.visits.filter(v=>v.p===p&&v.foul===undefined&&!v.fix).map(v=>v.pts),S.cur===p?S.visit.pts:0);
+const won=p=>S.frames.filter(f=>f.w===p).length;
+const finish=()=>{S.view='done';S.ended=Date.now()};
+let quiet=0;
+function act(k,...a){
+  undo.push(JSON.stringify(S));if(undo.length>400)undo.shift();
+  const was=S.view;rules[k](...a);
+  if(S.view==='done'&&was!=='done'&&S.frames.length){past.unshift({id:S.ended,n:[nm(0),nm(1)],w:[won(0),won(1)],hi:Math.max(...S.frames.flatMap(f=>f.hi))});past=past.slice(0,30);store.set('snooker-past',past)}
+  quiet=performance.now()+170;navigator.vibrate?.(k==='foul'?[30,40,30]:12);save();render();
+}
+function back(){
+  if(!undo.length)return;const was=S;S=JSON.parse(undo.pop());
+  if(was.view==='done'&&S.view!=='done'){past=past.filter(m=>m.id!==was.ended);store.set('snooker-past',past)}
+  save();render();
+}
+
+/* ---------- Drawing ---------- */
+const ball=(v,attr='',txt=v)=>`<button class="ball c${v}" ${attr}>${txt}</button>`;
+const dot=([c,n])=>c==='sum'?`<span class="sum">+${n}</span>`:`<span class="ball c${c}">${n}</span>`;
+function render(){
+  for(const v of ['setup','play','done'])$('#'+v).hidden=S.view!==v;
+  document.body.style.background=S.view==='play'?'':'var(--white)';
+  if(dlg.open&&!S.over)dlg.close();
+  ({setup:drawSetup,play:drawPlay,done:drawDone})[S.view]();
+}
+function drawSetup(){
+  [0,1].forEach(p=>{const i=$('#n'+p);if(i.value!==S.names[p])i.value=S.names[p];$(`#h${p}l`).textContent=`Head start for ${nm(p)}`;$(`[data-h="${p}"] output`).textContent=S.head[p]?`${S.head[p]} points`:'None'});
+  if(S.head[0]||S.head[1])$('#heads').open=true;
+  $$('.first').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.first===S.first));
+  const seg=(k,o)=>$(`[data-k=${k}]`).innerHTML=o.map(([v,t])=>`<button data-v="${v}" aria-pressed="${S[k]===v}">${t}</button>`).join('');
+  seg('bestOf',[[1,1],[3,3],[5,5],[7,7],[9,9],[0,'No limit']]);seg('start',[[15,15],[10,10],[6,6]]);
+  $('.past').hidden=!past.length;
+  $('.past ul').innerHTML=past.map(m=>`<li><span>${esc(m.n[0])} v ${esc(m.n[1])}${m.hi?`<br>High break ${+m.hi}`:''}</span><b>${+m.w[0]}–${+m.w[1]}</b><span>${new Date(+m.id).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span></li>`).join('');
+}
+function drawPlay(){
+  $$('.side').forEach((b,p)=>{const on=S.cur===p,f=won(p);b.classList.toggle('on',on);
+    b.innerHTML=`<span class="name">${esc(nm(p))}</span><span class="pts">${S.score[p]}</span><span class="fr">${f} ${f===1?'frame':'frames'}</span><span class="brk">${S.visit.pts?`Break ${S.visit.pts}`:'At the table'}</span>`;
+    b.setAttribute('aria-label',`${nm(p)}, ${S.score[p]} points, ${f} frames. ${on?`At the table, break ${S.visit.pts}`:'Tap to give them the table'}`)});
+  const d=S.score[0]-S.score[1],rem=left(),tr=d>0?1:0,short=Math.abs(d)-rem,min=typeof S.on==='number'?Math.max(4,S.on):4;
+  $('.gap b').textContent=S.over?'Frame over':d?`${nm(1-tr)} leads by ${Math.abs(d)}`:'Scores level';
+  const nt=$('.gap span'),need=d&&short>0&&!S.over;nt.className=need?'need':'';
+  nt.innerHTML=S.over?'':`${rem} left on table${need?`<br>${esc(nm(tr))} needs ${Math.ceil(short/min)} ${Math.ceil(short/min)===1?'snooker':'snookers'}`:''}`;
+  $('.now strong').textContent=S.respot?'Black again, for the frame':S.free?'Free ball':S.on==='red'?'Red next':S.on==='col'?'Any colour':`${BALL[S.on]} next`;
+  const ds=$('.dots');ds.innerHTML=S.visit.balls.map(dot).join('');ds.scrollLeft=1e5;
+  const ch=$('.chips'),a=S.after;ch.hidden=!a;
+  if(a)ch.innerHTML=`<button data-a="free" aria-pressed="${S.free}">Free ball</button><button data-a="again" aria-pressed="${S.cur===a.by}">${esc(nm(a.by))} plays again</button>${S.reds||a.lost?`<button data-a="lost" ${S.reds?'':'disabled'} aria-pressed="${a.lost>0}">${a.lost?`${a.lost} ${a.lost===1?'red':'reds'} went down`:'A red went down'}</button>`:''}`;
+  const box=$('.pots');
+  if(S.on==='col')box.innerHTML=`<div class="six">${[2,3,4,5,6,7].map(v=>ball(v,`data-pot="${v}" aria-label="Pot ${BALL[v]}, ${v} points"`)).join('')}</div>`;
+  else{
+    const v=S.on==='red'?1:S.on;
+    let k=0;const rows={15:5,10:4,6:3}[S.start]||5;
+    const rack=S.on==='red'?`<div class="rack" aria-hidden="true">${Array.from({length:rows},(_,r)=>`<div>${Array.from({length:r+1},()=>`<i class="${k++<S.reds?'':'gone'}"></i>`).join('')}</div>`).join('')}</div><span>${S.reds} ${S.reds===1?'red':'reds'} left</span>`
+      :`<div class="seq" aria-hidden="true">${[2,3,4,5,6,7].filter(n=>n>v).map(n=>`<span class="ball c${n}">${n}</span>`).join('')}</div><span>${v===7?'Last ball':'Still to come'}</span>`;
+    box.innerHTML=S.free?`<div class="one free"><div>${ball('f',`data-pot="f" aria-label="Pot the free ball, ${v} points"`,v)}<span>Free ball</span></div><div>${ball(v,`data-pot="${v}" aria-label="Pot ${BALL[v]}, ${v} points"`)}<span>${BALL[v]}</span></div></div>`
+      :`<div class="one">${ball(v,`data-pot="${v}" aria-label="Pot ${BALL[v]}, ${v} ${v===1?'point':'points'}"`)}<div class="left">${rack}</div></div>`;
+  }
+  $('#end').textContent=S.visit.pts?`End break of ${S.visit.pts}, ${nm(1-S.cur)} to play`:`Missed, ${nm(1-S.cur)} to play`;
+  $('#undo').disabled=!undo.length;
+  $('#live').textContent=`${nm(0)} ${S.score[0]}, ${nm(1)} ${S.score[1]}. ${nm(S.cur)} at the table.`;
+  if(S.over)frameOver();
+}
+function frameOver(){
+  const w=winner(),n=won(w)+1,last=S.bestOf&&n>S.bestOf/2,best=[0,1].map(hi),t=Math.max(...best);
+  open(`<h2>${esc(nm(w))} wins frame ${S.frames.length+1}</h2><div class="shown">${S.score[0]}–${S.score[1]}</div><p class="sum">${t?`Best break: ${t} by ${esc(nm(best[0]>=best[1]?0:1))}. `:''}Frames: ${won(0)+(w===0)}–${won(1)+(w===1)}</p><button class="btn red start" data-do="next">${last?'See the result':`Start frame ${S.frames.length+2}`}</button><button class="btn sky" data-do="undo">Undo, the frame isn't over</button>`,true);
+}
+function drawDone(){
+  const w=[won(0),won(1)],x=w[0]===w[1]?-1:w[0]>w[1]?0:1,f=S.frames,h=p=>Math.max(0,...f.map(r=>r.hi[p])),t=p=>f.reduce((a,r)=>a+r.s[p],0);
+  $('#done').innerHTML=`<div class="win ${x<0?'d':'p'+x}"><h2>${x<0?'Level match':`${esc(nm(x))} wins`}</h2><div class="tot"><span>${w[0]}</span><span>${w[1]}</span></div></div>
+  <div class="res"><table><thead><tr><th scope="col">Frame</th><th scope="col">${esc(nm(0))}</th><th scope="col">${esc(nm(1))}</th></tr></thead><tbody>${f.map((r,i)=>`<tr><td>${i+1}</td>${[0,1].map(p=>`<td class="${r.w===p?'w':''}">${r.s[p]}</td>`).join('')}</tr>`).join('')}<tr><td>High break</td><td>${h(0)}</td><td>${h(1)}</td></tr><tr><td>Total points</td><td>${t(0)}</td><td>${t(1)}</td></tr></tbody></table>
+  <div class="tools"><button class="btn red" data-end="again">Play again</button><button class="btn sky" data-end="new">New players</button><button class="btn sky" data-end="copy">Copy result</button><button class="btn sky" data-end="undo">Undo</button></div></div>`;
+}
+
+/* ---------- Pop-up sheets ---------- */
+const dlg=$('#dlg');let locked=false,on={};
+function open(html,lock=false){locked=lock;dlg.innerHTML=`<div class="sheet">${html}</div>`;if(!dlg.open)dlg.showModal();quiet=performance.now()+170}
+dlg.addEventListener('cancel',e=>{if(locked)e.preventDefault()});
+dlg.addEventListener('click',e=>{
+  if(e.target===dlg){if(!locked)dlg.close();return}
+  const b=e.target.closest('[data-do]');if(!b||b.disabled||performance.now()<quiet)return;
+  const k=b.dataset.do,v=b.dataset.v;
+  if(k==='close')dlg.close();else if(k==='undo'){dlg.close();back()}else if(k==='next'){dlg.close();act('next')}else on[k]?.(v);
+});
+const stepper=(k,label)=>`<div class="num"><button data-do="${k}" data-v="-1" aria-label="Less">−</button><output aria-live="polite">${label}</output><button data-do="${k}" data-v="1" aria-label="More">+</button></div>`;
+const bye='<button class="btn sky" data-do="close">Cancel</button>';
+function foulSheet(){
+  const min=typeof S.on==='number'?Math.max(4,S.on):4;
+  open(`<h2>Foul by ${esc(nm(S.cur))}</h2><p>How many points does ${esc(nm(1-S.cur))} get?</p><div class="fours">${[4,5,6,7].map(v=>ball(v,`data-do="foul" data-v="${v}" ${v<min?'disabled':''} aria-label="${v} points"`)).join('')}</div>${bye}`);
+  on={foul:v=>{dlg.close();act('foul',+v)}};
+}
+function typeSheet(){
+  let n='',l=level();const from=l;
+  const draw=()=>open(`<h2>${esc(nm(S.cur))}'s break</h2><div class="shown" aria-live="polite">${n||0}</div><div class="keys">${[1,2,3,4,5,6,7,8,9].map(k=>`<button class="btn sky" data-do="key" data-v="${k}">${k}</button>`).join('')}<button class="btn sky" data-do="key" data-v="x" aria-label="Clear">C</button><button class="btn sky" data-do="key" data-v="0">0</button><button class="btn sky" data-do="key" data-v="d" aria-label="Delete last digit">⌫</button></div><div><span class="lab">What's left on the table now?</span>${stepper('lev',levelName(l))}</div><button class="btn red" data-do="add" ${+n?'':'disabled'}>Add ${n||0}, then ${esc(nm(1-S.cur))} to play</button>${bye}`);
+  on={key(v){n=v==='x'?'':v==='d'?n.slice(0,-1):String(Math.min(155,+(n+v)));if(n==='0')n='';draw();quiet=0},lev(v){l=Math.max(1,Math.min(from,l+ +v));draw();quiet=0},add(){dlg.close();act('total',+n,l)}};
+  draw();dlg.onkeydown=e=>{if(!on.key)return;if(/^\d$/.test(e.key))on.key(e.key);if(e.key==='Backspace')on.key('d')};
+}
+function moreSheet(){
+  open(`<h2>Frame ${S.frames.length+1}${S.bestOf?` of ${S.bestOf}`:''}</h2><div class="list">${S.on==='col'&&S.reds?'<button class="btn sky" data-do="extra">Another red went in on that shot</button>':''}<button class="btn sky" data-do="log">See every break so far</button><button class="btn sky" data-do="fix">Correct the score</button><button class="btn sky" data-do="give">End this frame now</button><button class="btn sky" data-do="stop">End the match</button></div><button class="btn sky" data-do="close" style="background:none;box-shadow:inset 0 0 0 2px var(--ink)">Close</button>`);
+  on={extra(){dlg.close();act('extra')},log:logSheet,fix:fixSheet,give:giveSheet,stop:stopSheet};
+}
+function logSheet(){
+  const v=[...S.visits,...(S.visit.pts?[{p:S.cur,...S.visit}]:[])].reverse();
+  open(`<h2>Frame ${S.frames.length+1} so far</h2>${v.length?`<ul class="vis">${v.map(x=>x.fix?`<li><i style="background:var(--ink)"></i><span>${esc(x.fix)}</span><b></b></li>`:`<li><i style="background:var(--${x.p?'sand':'blue'})"></i><span>${esc(nm(x.p))}${x.foul!==undefined?`, foul by ${esc(nm(x.foul))}`:''}<span class="bs">${x.balls.map(b=>b[0]==='sum'?'<span>Typed in</span>':dot(b)).join('')}</span></span><b>${x.pts}</b></li>`).join('')}</ul>`:'<p>No points yet. Each break and foul will be listed here.</p>'}<button class="btn sky" data-do="close">Close</button>`);
+}
+function fixSheet(){
+  const s=[...S.score];let l=level();
+  const draw=()=>open(`<h2>Correct the score</h2>${[0,1].map(p=>`<div><span class="lab">${esc(nm(p))}</span>${stepper('p'+p,s[p])}</div>`).join('')}<div><span class="lab">Left on the table</span>${stepper('lev',levelName(l))}</div><button class="btn red" data-do="ok">Save the score</button>${bye}`);
+  const p=i=>v=>{s[i]=Math.max(0,s[i]+ +v);draw();quiet=0};
+  on={p0:p(0),p1:p(1),lev(v){l=Math.max(1,Math.min(S.start+6,l+ +v));draw();quiet=0},ok(){dlg.close();act('fix',s[0],s[1],l)}};draw();
+}
+function giveSheet(){
+  const lead=S.score[1]>S.score[0]?1:0;
+  open(`<h2>Who won the frame?</h2><p>It's ${S.score[0]}–${S.score[1]}. Use this when someone concedes.</p><div class="list">${[lead,1-lead].map(p=>`<button class="btn ${p===lead?'red':'sky'}" data-do="give" data-v="${p}">${esc(nm(p))}</button>`).join('')}</div>${bye}`);
+  on={give:v=>{dlg.close();act('give',+v)}};
+}
+function stopSheet(){
+  const n=S.frames.length;
+  open(`<h2>End the match?</h2><p>${n?`The result will be ${won(0)}–${won(1)}. The frame you're playing won't count.`:'No frames are finished, so nothing will be saved.'}</p><button class="btn red" data-do="ok">End the match</button><button class="btn sky" data-do="close">Keep playing</button>`);
+  on={ok(){dlg.close();if(n)act('finish');else{S.view='setup';undo=[];save();render()}}};
+}
+
+/* ---------- Taps and keys ---------- */
+$('#play').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.id==='undo')return back();
+  if(performance.now()<quiet)return;
+  const d=b.dataset;
+  if(d.pot)act('pot',d.pot==='f'?'f':+d.pot);
+  else if(d.a)act(d.a);
+  else if(d.s){if(+d.s!==S.cur)act('end')}
+  else({end:()=>act('end'),foul:foulSheet,type:typeSheet,more:moreSheet})[b.id]?.();
+});
+addEventListener('keydown',e=>{
+  if(S.view!=='play'||dlg.open||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+  const k=e.key.toLowerCase();
+  if(/^[1-7]$/.test(k)){const b=$(`[data-pot="${k}"]`);if(b)act('pot',+k)}
+  else if(k==='m')act('end');else if(k==='f')foulSheet();else if(k==='u'||k==='z')back();
+});
+const setup=$('#setup');
+setup.addEventListener('input',e=>{const p={n0:0,n1:1}[e.target.id];if(p!==undefined){S.names[p]=e.target.value;save();drawSetup()}});
+setup.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='n0'){e.preventDefault();$('#n1').focus()}else if(e.key==='Enter'&&e.target.id==='n1')e.target.blur()});
+setup.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.first)S.first=+d.first;
+  else if(d.v)S[b.parentNode.dataset.k]=+d.v;
+  else if(b.closest('[data-h]')){const p=+b.closest('[data-h]').dataset.h;S.head[p]=Math.max(0,Math.min(70,S.head[p]+(b.ariaLabel==='More'||b.getAttribute('aria-label')==='More'?5:-5)))}
+  else if(b.id==='wipe'){past=[];store.set('snooker-past',past)}
+  else if(b.id==='go'){S.frames=[];undo=[];newFrame(S.first);awake();scrollTo(0,0)}
+  save();render();
+});
+$('#done').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-end]');if(!b)return;const k=b.dataset.end;
+  if(k==='undo')return back();
+  if(k==='copy'){
+    const t=`${nm(0)} ${won(0)}–${won(1)} ${nm(1)}\n${S.frames.map((f,i)=>`Frame ${i+1}: ${f.s[0]}–${f.s[1]}`).join('\n')}\nHigh break: ${Math.max(...S.frames.flatMap(f=>f.hi))}`;
+    try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy result',2000);return}
+  undo=[];if(k==='again'){S.first=1-S.first;S.frames=[];newFrame(S.first)}else S={...blank(),bestOf:S.bestOf,start:S.start};
+  save();render();scrollTo(0,0);
+});
+/* Keep the phone awake during a match, where the browser allows it. */
+let lock=null;async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.view==='play')awake()});
+
+function boot(d){
+  const s=d?.S?d:store.get('snooker-now');past=store.get('snooker-past')||[];
+  if(s?.S?.view){S=s.S;undo=s.undo||[]}
+  render();if(S.view==='play')awake();
+}
+window.claude?.hot?.snapshot(()=>({S,undo:undo.slice(-80)}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
